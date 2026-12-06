@@ -1320,6 +1320,24 @@ function drawMeasure(){
 
 /* ===== VISTE ===== */
 let view='cut';
+/* due dita insieme: pizzico = zoom, trascinamento = sposta, rotazione = gira intorno al centro (vista 3D e Muri interni) */
+const tp=new Map();let tg=null;
+function tgState(){const [a,b]=[...tp.values()];return{mx:(a.x+b.x)/2,my:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1,an:Math.atan2(b.y-a.y,b.x-a.x)}}
+el.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;tp.set(e.pointerId,{x:e.clientX,y:e.clientY});tg=tp.size===2&&view!=='inside'&&view!=='plan'?tgState():null});
+el.addEventListener('pointermove',e=>{
+  const p=tp.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
+  if(!tg||tp.size!==2)return;
+  const s=tgState(),t=controls.target,off=camera.position.clone().sub(t);
+  const k=2*off.length()*Math.tan(camera.fov*Math.PI/360)/el.clientHeight;
+  const r=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0),u=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);
+  const pan=r.multiplyScalar(-(s.mx-tg.mx)*k).add(u.multiplyScalar((s.my-tg.my)*k));
+  let da=s.an-tg.an;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
+  off.applyAxisAngle(new THREE.Vector3(0,1,0),da);
+  off.multiplyScalar(Math.min(Math.max(tg.d/s.d*off.length(),controls.minDistance),controls.maxDistance)/off.length());
+  t.add(pan);camera.position.copy(t).add(off);controls.update();tg=s;
+});
+const tpEnd=e=>{if(!tp.delete(e.pointerId))return;tg=tp.size===2&&view!=='inside'&&view!=='plan'?tgState():null};
+el.addEventListener('pointerup',tpEnd);el.addEventListener('pointercancel',tpEnd);
 function aim(){camera.position.copy(eye);camera.lookAt(eye.x-Math.sin(yaw)*Math.cos(pitch),eye.y+Math.sin(pitch),eye.z-Math.cos(yaw)*Math.cos(pitch));draw()}
 function setView(v){
   view=v;document.querySelectorAll('.seg.view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
@@ -1334,7 +1352,7 @@ function setView(v){
     if(v==='plan'){const dist=Math.max((EX.d+2.2)/2/tan,(EX.w+1.6)/2/(tan*asp));controls.target.z+=Math.max(0,2*dist*tan-(EX.d+2.6))*.4;camera.position.set(EX.x,dist,controls.target.z+.001)}
     else{const fit=level===0?[26,20]:[8.8,9.2],dist=Math.max(fit[0]/(2*tan),fit[1]/(2*tan*asp));camera.position.copy(new THREE.Vector3(.56,.8,.46).normalize().multiplyScalar(dist)).add(controls.target)}
     controls.enableRotate=v!=='plan';controls.maxPolarAngle=1.5;controls.minDistance=2;controls.maxDistance=800;
-    controls.touches.ONE=v==='plan'?THREE.TOUCH.PAN:THREE.TOUCH.ROTATE;
+    controls.touches.ONE=v==='plan'?THREE.TOUCH.PAN:THREE.TOUCH.ROTATE;controls.touches.TWO=v==='plan'?THREE.TOUCH.DOLLY_PAN:-1;
     controls.mouseButtons.LEFT=v==='plan'?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;
     controls.update();
   }
