@@ -76,7 +76,8 @@ footer,#sel,#save,#hint:empty{display:none!important}
       <button data-l="0" aria-pressed="false">Piano terra</button>
     </div>
     <div class="seg opt" role="group" aria-label="Opzione di disposizione">
-      <button data-o="D" aria-pressed="true">Idea di papà</button>
+      <button data-o="D" aria-pressed="true">Versione ideale</button>
+      <button data-o="S" aria-pressed="false">Versione senza muro</button>
     </div>
     <div class="seg view" role="group" aria-label="Vista">
       <button data-v="cut" aria-pressed="true">Spaccato</button>
@@ -238,9 +239,10 @@ const step=(x0,x1,z0,z1,n)=>{const top=-R*n;box(x1-x0,.06,z1-z0,M.stair,(x0+x1)/
 for(let i=0;i<3;i++)step(6.23,W,4.47+i*.28,4.47+(i+1)*.28,i+1);
 step(6.23,W,5.31,D,4);
 for(let i=0;i<9;i++){const x1=6.23-i*TR,x0=x1-TR,n=5+i,top=-R*n;box(TR,.06,D-5.31,M.stair,(x0+x1)/2,top-.03,(5.31+D)/2,scene);box(.02,R,D-5.31,M.rail,x1,top+R/2-.03,(5.31+D)/2,scene,false)}
-box(3.7,.05,1.2,M.dark,5.5,-3,5.86,scene,false);
+const PITS=[];
+PITS.push(box(3.7,.05,1.2,M.dark,5.5,-3,5.86,scene,false));
 /* pareti del vano sotto il pavimento: visibili solo dall'interno */
-function pitWall(len,x,z,ry){const o=new THREE.Mesh(new THREE.PlaneGeometry(len,3),M.pit);o.position.set(x,-1.5,z);o.rotation.y=ry;o.receiveShadow=true;scene.add(o)}
+function pitWall(len,x,z,ry){const o=new THREE.Mesh(new THREE.PlaneGeometry(len,3),M.pit);o.position.set(x,-1.5,z);o.rotation.y=ry;o.receiveShadow=true;o.userData.pw=true;scene.add(o);PITS.push(o)}
 pitWall(W-3.72,(W+3.72)/2,D,Math.PI);
 pitWall(D-4.47,W,(D+4.47)/2,-Math.PI/2);
 pitWall(D-5.31,3.72,(D+5.31)/2,Math.PI/2);
@@ -248,7 +250,7 @@ pitWall(6.23-3.72,(6.23+3.72)/2,5.31,0);
 pitWall(5.31-4.47,6.23,(5.31+4.47)/2,Math.PI/2);
 /* schermo invisibile: nasconde ciò che sta sotto il solaio visto da fuori */
 const occ=new THREE.MeshBasicMaterial({colorWrite:false});
-for(const [len,x,z,ry] of [[W+2*T,W/2,D+T,0],[W+2*T,W/2,-T,Math.PI],[D+2*T,W+T,D/2,Math.PI/2],[D+2*T,-T,D/2,-Math.PI/2]]){const o=new THREE.Mesh(new THREE.PlaneGeometry(len,6),occ);o.position.set(x,-3.001,z);o.rotation.y=ry;o.renderOrder=-10;scene.add(o)}
+for(const [len,x,z,ry] of [[W+2*T,W/2,D+T,0],[W+2*T,W/2,-T,Math.PI],[D+2*T,W+T,D/2,Math.PI/2],[D+2*T,-T,D/2,-Math.PI/2]]){const o=new THREE.Mesh(new THREE.PlaneGeometry(len,6),occ);o.position.set(x,-3.001,z);o.rotation.y=ry;o.renderOrder=-10;scene.add(o);PITS.push(o)}
 /* ringhiera del vano scala: corrimano, traversa bassa, montanti e piantoni verticali (non è un muretto) */
 M.rail2=mat(0x2d2e31,{roughness:.4,metalness:.55});
 function railing(r,g){
@@ -445,8 +447,11 @@ function gfloor(X0,X1,Y0,Y1,tex,ye=0){const pg=new THREE.PlaneGeometry(X1-X0,Y1-
 gfloor(-.006,3.55,.019,6.42,wood);gfloor(3.804,7.309,1.39,6.42,wood);gfloor(3.55,7.309,.019,1.111,wood);gfloor(-.108,4.947,6.42,8.985,wood);gfloor(4.947,7.385,6.42,8.604,tilesB);gfloor(3.652,5.836,8.731,9.798,smallT0,.004);gfloor(4.96,5.836,8.604,8.731,smallT0,.004);gfloor(1.01,3.956,8.985,15.005,wood);gfloor(-.768,3.956,15.157,20.097,tilesG);
 {
   const cm_=mat(0xf4f1ea,{side:THREE.DoubleSide,emissive:0x8a867c}),cw=mat(0xb98f62,{side:THREE.DoubleSide,emissive:0x4a3a28});
-  const q=(c,m)=>{const gg=new THREE.BufferGeometry(),a=c.map(([X,Y,h])=>[X+OX,h,gz(Y)]);gg.setAttribute('position',new THREE.Float32BufferAttribute([...a[0],...a[1],...a[2],...a[0],...a[2],...a[3]],3));gg.computeVertexNormals();g0Ceil.add(new THREE.Mesh(gg,m))};
-  q([[-.438,-.388,2.7],[7.716,-.388,2.7],[7.716,6.42,2.7],[-.438,6.42,2.7]],cm_);
+  const q=(c,m)=>{const gg=new THREE.BufferGeometry(),a=c.map(([X,Y,h])=>[X+OX,h,gz(Y)]);gg.setAttribute('position',new THREE.Float32BufferAttribute([...a[0],...a[1],...a[2],...a[0],...a[2],...a[3]],3));gg.computeVertexNormals();const mm=new THREE.Mesh(gg,m);g0Ceil.add(mm);return mm};
+  /* soffitto = solaio del primo piano, con il vano scala (stessi HOLES del primo piano: X 3.72-7.315 per Y 0-1.1 e X 6.23-7.315 per Y 1.1-1.94) */
+  const cmF=mat(0xf4f1ea,{side:THREE.FrontSide,emissive:0x8a867c});
+  const qr=(X0,X1,Y0,Y1)=>q([[X0,Y0,2.7],[X1,Y0,2.7],[X1,Y1,2.7],[X0,Y1,2.7]],cmF).userData.slab=true;
+  qr(-.438,7.716,-.388,0);qr(-.438,3.72,0,1.1);qr(7.315,7.716,0,1.1);qr(-.438,6.23,1.1,1.94);qr(7.315,7.716,1.1,1.94);qr(-.438,7.716,1.94,6.42);
   q([[-.438,6.42,2.9],[7.716,6.42,2.9],[7.716,8.833,2.9],[-.438,8.833,2.9]],cm_);
   q([[-.438,8.833,2.9],[1.023,8.833,2.9],[1.023,8.985,2.9],[-.438,8.985,2.9]],cm_);
   q([[3.652,8.731,3.65],[5.836,8.731,3.3],[5.836,9.798,3.3],[3.652,9.798,3.65]],cm_);
@@ -457,12 +462,12 @@ gfloor(-.006,3.55,.019,6.42,wood);gfloor(3.804,7.309,1.39,6.42,wood);gfloor(3.55
 }
 { const R=.19,TR=.279,HT=3.04;
   const S=(x0,x1,z0,z1,n)=>{const top=HT-R*n;if(top<.02)return;box(x1-x0,top,z1-z0,M.stair,(x0+x1)/2+OX,top/2,(z0+z1)/2+OZ-D,L0)};
-  for(let i=1;i<9;i++){const x1=5.658-(i-1)*.276;S(x1-.276,x1,5.31,D,5+i)}
+  for(let i=1;i<9;i++){const x1=6.23-i*TR;S(x1-TR,x1,5.31,D,5+i)}
   /* scala a L dalla planimetria: due alzate verso sud dal soggiorno, pianerottolo, poi la rampa verso est */
   const SB=(X0,X1,Y0,Y1,top)=>box(X1-X0,top,Y1-Y0,M.stair,(X0+X1)/2+OX,top/2,gz((Y0+Y1)/2),L0);
-  SB(2.415,3.45,0,1.11,HT-R*13);SB(2.3,3.55,1.11,1.38,HT-R*14);SB(2.3,3.55,1.38,1.65,HT-R*15);
+  SB(2.685,3.72,0,1.11,HT-R*13);SB(2.57,3.72,1.11,1.38,HT-R*14);SB(2.57,3.72,1.38,1.65,HT-R*15);
   /* ringhiera in ferro scuro sul lato ovest del pianerottolo quadrato (dove la scala cambia direzione), come in foto */
-  {const rg=new THREE.Group();rg.position.y=HT-R*13;L0.add(rg);const rx=2.415+OX+.03;railing([rx,rx,gz(1.11)+.02,gz(0)-.03],rg)}
+  {const rg=new THREE.Group();rg.position.y=HT-R*13;L0.add(rg);const rx=2.685+OX+.03;railing([rx,rx,gz(1.11)+.02,gz(0)-.03],rg)}
 }
 { const cy=(r,h,x,y,z)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,18),M.frame);o.position.set(x,y,z);L0.add(o);return o};
   const px=4.4+OX,pz=gz(9.6);
@@ -570,7 +575,7 @@ const CAT={
  'Bagno':{docciaaperta:['Doccia a nicchia (senza box)',100,90,220],wc:['WC',38,55,42],bidet:['Bidet',38,55,42],lavabo:['Mobile lavabo',80,50,85],doccia:['Doccia',114,108,200],vasca:['Vasca',170,70,58],lavatrice:['Lavatrice',60,60,85]},
  'Cartongesso':{parete:['Parete in cartongesso',200,10,390],porta:['Porta',88,10,214]},
  'Cucina':{cucbase:['Base cucina',60,60,90],cuclavello:['Lavello 2 vasche',120,60,90],cuclavastov:['Lavastoviglie',60,60,90],cucfornelli:['Base con piano cottura',120,60,90],cucpensile:['Pensile',60,35,70],cuccappa:['Cappa',60,45,110],cuccolonna:['Colonna forno',60,60,210],frigo:['Frigorifero',60,65,185],tavolo:['Tavolo',130,80,76],tavolovale:['Tavolo ovale',190,95,76],sediaverde:['Sedia velluto verde (Wahson)',45,45,87]},
- 'Da portare (nostri)':{divanoang:['Divano angolare (il vostro)',310,230,95],armadio6:['Armadio avorio 6 ante (il vostro)',300,60,250],divanotaupe:['Divano letto tortora (il vostro)',200,100,80],divanopanna:['Divano beige (il vostro)',300,115,90],comoav:['Comò avorio 4 cassetti (il vostro)',113,48,84],comodinoav:['Comodino avorio (il vostro)',57,48,63],specchioav:['Specchio quadrato avorio (il vostro)',57,4,57],tavolinolegno:['Tavolino in legno intagliato (il vostro)',110,55,40],tappetoanna:["Tappeto Mia's Anna beige 200×290 (il vostro)",200,290,1.2]},
+ 'Da portare (nostri)':{divanoang:['Divano angolare (il vostro)',310,230,95],armadio6:['Armadio avorio 6 ante (il vostro)',300,60,250],tavolinoopium:['Tavolino intagliato in legno (il vostro, stimato)',110,60,40],custodiaclassica:['Custodia rigida chitarra classica (esterno stimato)',45,17,116],gigbagsg:['Gigbag chitarra elettrica SG (Jackson economy, stimato)',36,6,102],custodiaclassicasd:['Custodia rigida classica, sdraiata',116,45,17],gigbagsgsd:['Gigbag SG, sdraiato',102,36,6],divanotaupe:['Divano letto tortora (il vostro)',200,100,80],divanopanna:['Divano beige (il vostro)',300,115,90],comoav:['Comò avorio 4 cassetti (il vostro)',113,48,84],comodinoav:['Comodino avorio (il vostro)',57,48,63],specchioav:['Specchio quadrato avorio (il vostro)',57,4,57],tavolinolegno:['Tavolino in legno intagliato (il vostro)',110,55,40],tappetoanna:["Tappeto Mia's Anna beige 200×290 (il vostro)",200,290,1.2]},
  'Garage':{basculante:['Porta basculante',300,12,235],lavparete:['Parete lavanderia',300,60,240]},
  'Libero':{box:['Elemento su misura',80,60,80]}
 };
@@ -848,19 +853,50 @@ function build(it){
       const tip=new THREE.Mesh(new THREE.CylinderGeometry(.0125,.0115,.1,12),F.legg);tip.position.copy(B).addScaledVector(dir,-.5*.1/L);tip.quaternion.copy(q);g.add(tip)}}
   else if(t==='sedia'){const s=h*.5;b(w,.06,d,F.fabric,0,s,0);b(w-.04,h-s,.05,F.fabric,0,s+(h-s)/2,-d/2+.025);legs(s,F.black,.018);}
   else if(t==='libreriaespo'){
-    /* ibrido: a sinistra libreria con ripiani, a destra parete espositiva (A2, diploma, A4) + corona sul ripiano alto, mobiletto chiuso sotto */
+    /* ibrido: a sinistra libreria (0,7 m), a destra serie di mensole espositive con A2, diploma A3 rosso, due A4, targhetta a tenda, statuetta karate, coppa blu e corona */
     const lw=.7,xd=-w/2+lw,rx0=xd+.0125,rx1=w/2-.0125,rw=rx1-rx0,rcx=(rx0+rx1)/2;
     b(w,h,.012,F.wood2,0,h/2,-d/2+.006);
     for(const x of [-w/2+.0125,w/2-.0125,xd])b(.025,h,d,F.wood,x,h/2,0);
     const n=6,gp=(h-.025)/n;
     for(let i=0;i<=n;i++){const y=.012+i*gp;b(lw-.0125,.025,d,F.wood,-w/2+lw/2,y,0);if(i<n){let x=-w/2+.06,k=i*3+1;while(x<xd-.06){const bw=.03+(k%3)*.012,bh=Math.min(.18+(k%4)*.025,gp-.05);if(k%7!==5)b(bw,bh,d*.65,[F.fabric,F.throw_,F.sheet,F.green][k%4],x,y+.013+bh/2,0);x+=bw+.006;k++}}}
-    for(const y of [.012,.70,1.79,h-.0125])b(rw,.025,d,F.wood,rcx,y,0);
-    b(rw,1.04,.01,F.slate,rcx,1.245,-d/2+.017);
+    const SH=[.70,1.22,1.66];
+    for(const y of [.012,...SH,h-.0125])b(rw,.025,d,F.wood,rcx,y,0);
     for(const s of [-1,1]){b(rw/2-.012,.65,.02,F.white,rcx+s*rw/4,.36,d/2-.01);b(.012,.14,.018,F.metal,rcx+s*.04,.4,d/2+.006)}
-    const z0=-d/2+.037,fr=(cx,cy,fw,fh)=>{b(fw,fh,.03,F.black,cx,cy,z0);b(fw-.06,fh-.06,.008,F.white,cx,cy,z0+.016);b(fw-.14,fh-.14,.004,F.cream,cx,cy,z0+.021);for(let i=0;i<4;i++)b((fw-.22)*(i%2?.7:1),.008,.002,F.slate,cx,cy+(fh-.22)*(.3-i*.2),z0+.024)};
-    fr(rx0+.03+.23,1.225,.46,.63);fr(rx0+.03+.46+.04+.26,1.45,.52,.38);fr(rx0+.03+.46+.04+.26,1.0,.34,.26);
-    const cx=rx0+.03+.46+.04+.26,cy=1.8025+.145,wr=new THREE.Mesh(new THREE.TorusGeometry(.115,.03,10,30,Math.PI*1.8),F.green);wr.position.set(cx,cy,-d/2+.065);wr.rotation.z=Math.PI/2+.09;wr.rotation.x=-.12;wr.castShadow=true;g.add(wr);
-    b(.045,.09,.012,F.terra,cx,1.8025+.05,-d/2+.1);
+    const sA=SH[0]+.0125,sB=SH[1]+.0125,sC=SH[2]+.0125,X=o=>rx0+o;
+    const grp=(x,y,z,rx)=>{const q=new THREE.Group();q.position.set(x,y,z);q.rotation.x=rx||0;g.add(q);return q};
+    const red=mat(0xa3202a,{roughness:.5}),photo=mat(0x3f78b5,{roughness:.6}),silver=mat(0xd5d9de,{metalness:.7,roughness:.25}),blueM=mat(0x1c3fd0,{metalness:.5,roughness:.3}),bronze=mat(0x6b4f2a,{roughness:.45,metalness:.3}),plq=mat(0x1f4fbf,{roughness:.4});
+    /* quadro appoggiato alla parete di fondo: cornice, passepartout, contenuto */
+    const lean=(cx,sy,fw,fh,fm,c1,ln)=>{const q=grp(cx,sy,-d/2+.05,-.14);box(fw,fh,.022,fm,0,fh/2,0,q);box(fw-.04,fh-.04,.008,F.white,0,fh/2,.012,q);box(fw-.08,fh-.08,.004,c1,0,fh/2,.017,q);if(ln)for(let i=0;i<3;i++)box((fw-.16)*(i%2?.6:1),.006,.002,ln,0,fh/2+(fh-.16)*(.2-.2*i),.019,q)};
+    lean(X(.35),sA,.62,.45,F.black,F.cream,F.slate);               /* A2 orizzontale */
+    lean(X(1.38),sA,.33,.25,F.black,photo,null);                   /* A4 con foto */
+    lean(X(.27),sB,.44,.32,red,F.cream,red);                       /* diploma A3 rosso */
+    lean(X(.78),sB,.33,.25,F.black,F.cream,F.slate);               /* A4 */
+    /* targhetta a tenda 23 x 20 cm */
+    {const a=.25,tx=X(.9);for(const s of [-1,1]){const q=grp(tx,sA,s*.05,-s*a);box(.23,.2025,.008,F.black,0,.10,0,q);if(s>0)box(.19,.05,.003,F.gold,0,.10,.006,q)}}
+    /* statuetta karate, 15 cm: base a gradini, targhetta, alloro, karateka in kiba-dachi con pugno teso */
+    {const q=grp(X(1.22),sB,0,0),gi=F.white,sk=mat(0xe0b48c,{roughness:.6}),hair=mat(0x1a1a1a,{roughness:.7});
+     box(.10,.012,.06,bronze,0,.006,0,q);box(.085,.014,.05,silver,0,.019,0,q);box(.07,.01,.04,bronze,0,.031,0,q);
+     box(.05,.012,.002,plq,0,.019,.026,q);
+     /* alloro dietro, due rami */
+     for(const s of [-1,1]){const lr=new THREE.Mesh(new THREE.TorusGeometry(.04,.005,5,14,Math.PI*.8),mat(0xb08d2e,{metalness:.6,roughness:.35}));lr.position.set(s*.012,.085,-.016);lr.rotation.z=s>0?-Math.PI*.1-Math.PI*.8+Math.PI*.9:Math.PI*.1+Math.PI*.1;lr.rotation.y=s*.2;q.add(lr)}
+     /* gambe larghe, ginocchia piegate */
+     for(const s of [-1,1]){const th=box(.016,.05,.02,gi,s*.025,.065,0,q);th.rotation.z=s*.38;const sh=box(.014,.035,.018,gi,s*.04,.052,0,q);sh.position.y=.056;const fo=box(.02,.008,.032,sk,s*.045,.039,.004,q)}
+     box(.034,.022,.026,gi,0,.092,0,q);                               /* bacino */
+     box(.04,.014,.028,F.black,0,.101,0,q);                            /* cintura nera */
+     box(.012,.016,.006,F.black,.012,.092,.016,q);box(.012,.016,.006,F.black,.022,.09,.016,q);  /* nodo */
+     box(.038,.036,.026,gi,0,.12,0,q);                                 /* busto */
+     box(.012,.03,.004,sk,0,.124,.0135,q).rotation.z=.4;               /* scollo a V */
+     box(.01,.02,.03,gi,-.022,.14,0,q).rotation.z=.2;                  /* spalle */
+     const ar=box(.045,.011,.011,gi,.04,.132,.006,q);                  /* braccio teso (pugno) */
+     box(.012,.012,.012,sk,.066,.132,.006,q);
+     const ar2=box(.022,.011,.011,gi,-.034,.118,.01,q);ar2.rotation.z=-.3;box(.011,.011,.011,sk,-.044,.112,.01,q); /* braccio ritratto */
+     const hd=new THREE.Mesh(new THREE.SphereGeometry(.0125,12,10),sk);hd.position.set(0,.148,0);hd.castShadow=true;q.add(hd);
+     const hr=new THREE.Mesh(new THREE.SphereGeometry(.0132,12,8,0,Math.PI*2,0,Math.PI*.5),hair);hr.position.set(0,.1495,-.001);q.add(hr);
+     box(.03,.005,.012,F.white,0,.1555,.006,q)}                         /* hachimaki */
+    /* corona di laurea in piedi sul ripiano alto */
+    {const wr=new THREE.Mesh(new THREE.TorusGeometry(.115,.03,10,30,Math.PI*1.8),F.green);wr.position.set(X(.22),sC+.145,-d/2+.065);wr.rotation.z=Math.PI/2+.09;wr.rotation.x=-.12;wr.castShadow=true;g.add(wr);box(.045,.09,.012,F.terra,X(.22),sC+.05,-d/2+.1,g)}
+    /* coppa blu Decathlon: base 8x8, alta 32 cm */
+    {const q=grp(X(.75),sC,0,0);box(.08,.05,.08,F.black,0,.025,0,q);for(const [r1,r2,hh,y,m] of [[.03,.036,.05,.075,silver],[.012,.016,.05,.125,silver],[.012,.056,.17,.235,silver],[.055,.056,.04,.32,blueM]]){const c=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,hh,24),m);c.position.set(0,y-.005,0);c.castShadow=true;q.add(c)}}
     hitBox(g,w,h,d,h/2)
   }else if(t==='libreria'){
     b(.025,h,d,F.wood,-w/2+.0125,h/2,0);b(.025,h,d,F.wood,w/2-.0125,h/2,0);b(w,h,.015,F.wood2,0,h/2,-d/2+.008);
@@ -871,6 +907,60 @@ function build(it){
   }else if(t==='tv'){const base=Math.min(.45,h);b(w,base-.08,d,F.wood,0,base/2+.04,0);legs(.08,F.black);const th=h-base-.05;if(th>.1){b(Math.min(w*.8,th*1.75),th,.04,F.black,0,base+.05+th/2,-.05);b(.18,.06,.12,F.black,0,base+.03,-.05)}}
   else if(t==='tappetoanna'){b(w,.012,d,F.rugAnna,0,.006,0);}
   else if(t==='tappeto'){b(w,.012,d,F.rug,0,.008,0);b(w-.2,.002,d-.2,F.sheet,0,.016,0);b(w-.3,.002,d-.3,F.rug,0,.018,0);}
+  else if(t==='tavolinoopium'){
+    /* tavolino stile opium: piano con cornice e vetro su pannello intagliato, cinghia sotto, due fianchi a cabriole con piede rivolto all'interno */
+    const wd=mat(0x6a3d1c,{roughness:.45}),wd2=mat(0x4a2b14,{roughness:.5}),car=mat(0x35200f,{roughness:.6}),gl=mat(0xaad0d8,{transparent:true,opacity:.18,roughness:.05}),car2=mat(0x5a3418,{roughness:.55});
+    const sx=w/1.1,sy=h/.40,th=.055*sy,y0=h-th;
+    b(w,th,.045,wd,0,y0+th/2,d/2-.0225);b(w,th,.045,wd,0,y0+th/2,-d/2+.0225);b(.045,th,d-.09,wd,w/2-.0225,y0+th/2,0);b(.045,th,d-.09,wd,-w/2+.0225,y0+th/2,0);
+    b(w-.09,.012,d-.09,wd2,0,y0+.006,0);
+    /* rilievo intagliato: foresta, tronchi, fiori */
+    b(w-.1,.014,d-.1,car,0,y0+.017,0);
+    let sd=7;const rr=()=>(sd=(sd*9301+49297)%233280)/233280;
+    for(let i=0;i<70;i++){const bw=.02+rr()*.07,bd=.02+rr()*.06,bh=.004+rr()*.01;b(bw,bh,bd,rr()<.5?wd2:car2,(rr()-.5)*(w-.2),y0+.024+bh/2,(rr()-.5)*(d-.2))}
+    for(const sx2 of [-.22,.2]){b(.06,.012,d-.16,wd,sx2*w,y0+.03,0)}
+    b(w-.08,.003,d-.08,gl,0,y0+th-.003,0);
+    /* cinghia sotto il piano (rientrata) */
+    b(w*.72,.1*sy,d-.1,wd,0,y0-.05*sy+.005,0);
+    /* fianchi a cabriole */
+    for(const s of [-1,1]){
+      const sh=new THREE.Shape();
+      sh.moveTo(-.30,.34);sh.lineTo(-.53,.34);sh.bezierCurveTo(-.585,.25,-.57,.10,-.47,.035);sh.lineTo(-.46,0);sh.lineTo(-.37,0);sh.lineTo(-.375,.035);
+      sh.bezierCurveTo(-.45,.08,-.47,.15,-.43,.21);sh.quadraticCurveTo(-.40,.26,-.30,.27);sh.closePath();
+      const ge=new THREE.ExtrudeGeometry(sh,{depth:d-.1,bevelEnabled:true,bevelThickness:.005,bevelSize:.005,bevelSegments:2,curveSegments:10});
+      ge.translate(0,0,-(d-.1)/2);const m=new THREE.Mesh(ge,wd);m.scale.set(sx*(s<0?1:-1),sy,1);m.castShadow=true;m.receiveShadow=true;g.add(m)}
+    hitBox(g,w,h,d,h/2)
+  }
+  else if(t==='custodiaclassica'||t==='gigbagsg'||t==='custodiaclassicasd'||t==='gigbagsgsd'){
+    /* sagoma chitarra estrusa: punti del lato destro (x,y in m per w x h di riferimento), specchiati a sinistra */
+    const lay=t.endsWith('sd'),n0=g.children.length,SW=lay?it.d:w,SD=lay?it.h:d,SH=lay?it.w:h;
+    const hard=t.startsWith('custodia'),W0=hard?.45:.36,H0=hard?1.16:1.02,sx=SW/W0,sy=SH/H0;
+    const P=hard?[[0,0],[.12,.008],[.205,.07],[.225,.2],[.19,.33],[.1575,.42],[.165,.5],[.17,.575],[.12,.64],[.065,.72],[.065,.95],[.085,1.04],[.085,1.13],[0,1.16]]
+                :[[0,0],[.1,.005],[.17,.05],[.18,.15],[.17,.28],[.165,.38],[.13,.43],[.065,.47],[.06,.55],[.06,.88],[.08,.93],[.08,.99],[0,1.02]];
+    const R=new THREE.SplineCurve(P.map(p=>new THREE.Vector2(p[0]*sx,p[1]*sy))).getPoints(90);
+    const outline=R.concat(R.slice(0,-1).reverse().map(p=>new THREE.Vector2(-p.x,p.y)).slice(0,-1));
+    const sh=new THREE.Shape(outline);
+    const ex=(dep,m,z)=>{const ge=new THREE.ExtrudeGeometry(sh,{depth:dep,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:2,curveSegments:1});ge.translate(0,0,-dep/2);const me=new THREE.Mesh(ge,m);me.position.z=z||0;me.castShadow=true;me.receiveShadow=true;g.add(me);return me};
+    if(hard){
+      ex(SD-.02,mat(0x2c2f36,{roughness:.55}),0);
+      /* bordo/cerniera: fascia grigia a meta' spessore (linea di apertura) */
+      const seam=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.006,bevelEnabled:false,curveSegments:1}),F.slate);seam.geometry.translate(0,0,-.003);seam.scale.set(1.004,1.002,1);g.add(seam);
+      /* 3 chiusure metalliche sul lato destro + maniglia sul lato sinistro vita */
+      for(const y of [.30,.52,.80])b(.03,.045,.022,F.metal,(y<.6?.205:.08)*(SW/W0)*(y<.4?.95:.9)+.0,y*sy/1,SD/2-.008);
+      b(.025,.10,.03,F.black,-.165*sx,.43*sy,SD/2-.01);b(.012,.09,.012,F.metal,-.165*sx,.43*sy,SD/2+.012);
+      /* targhetta */
+      b(.07,.02,.002,F.metal,0,.22*sy,SD/2-.0005)
+    }else{
+      ex(SD-.01,mat(0x353a42,{roughness:.9}),0);
+      /* tasca anteriore, cerniera centrale, patch logo, maniglia in alto */
+      const pk=new THREE.Mesh(new THREE.BoxGeometry(SW*.55,.22,.012),mat(0x1b1d22,{roughness:.9}));pk.position.set(0,.2*sy,SD/2-.004);pk.castShadow=true;g.add(pk);
+      b(.006,SH*.72,.003,F.metal,0,SH*.52,SD/2+.0005);
+      b(.1,.03,.002,mat(0xc4222a,{roughness:.6}),0,.4*sy,SD/2+.0005);
+      b(.05,.14,.025,F.black,-.062*sx,SH*.88,0);
+      b(.03,.012,.03,F.slate,.0,SH*.62,0)
+    }
+    if(lay){const q=new THREE.Group();q.matrixAutoUpdate=false;q.matrix.set(0,1,0,-SH/2, 0,0,1,SD/2, 1,0,0,0, 0,0,0,1);for(const c of g.children.slice(n0))q.add(c);g.add(q)}
+    hitBox(g,w,h,d,h/2)
+  }
   else if(t==='piantana'){const r=w/2,sg=[0xff2a8a,0xff7a1a,0xffd21a,0x24d6a0,0x2a9bff,0x7a3cff],sh=(h-.03)/sg.length;cyl(r,r,.012,F.black,0,.006,0);cyl(.03,r*.7,.012,F.black,0,.018,0);sg.forEach((c,i)=>cyl(.016,.016,sh,mat(c,{emissive:c,emissiveIntensity:.9,roughness:.4}),0,.03+sh*(i+.5),0));cyl(.017,.017,.01,F.black,0,h-.005,0);hitBox(g,w+.1,h,d+.1,h/2)}
   else if(t==='pianta'){const r=Math.min(w,d)/2;cyl(r*.65,r*.48,h*.3,F.terra,0,h*.15,0);for(let i=0;i<7;i++){const a=i*2.4,o=new THREE.Mesh(new THREE.IcosahedronGeometry(r*.55,1),F.green);o.position.set(Math.cos(a)*r*.45,h*(.5+i*.065),Math.sin(a)*r*.45);o.castShadow=true;g.add(o)}}
   else if(t==='comoav'||t==='comodinoav'){
@@ -1087,6 +1177,8 @@ const tallnight=a=>a.map(i=>i.id==='n2'&&i.type==='comodino'?{...i,type:'comodin
 const shelffix=a=>a.map(i=>i.id==='ms2'&&i.type==='mensola'&&i.w>.6&&i.z>2&&i.z<2.6?{...i,w:.5,z:2.555}:i);
 const lampadd=a=>a.some(i=>i.id==='l1')?a:[...a,{id:'l1',type:'piantana',name:'Piantana RGBIC Govee',x:7.215,z:4.05,w:.2,d:.2,h:1.36,rot:90}];
 const libadd=a=>a.some(i=>i.id==='lb1')?a:[...a,{id:'lb1',type:'libreria',name:'Libreria sottile (muro nord)',x:5.75,z:.125,w:1.8,d:.25,h:2.2,rot:0}];
+const guitaradd=a=>a.some(i=>i.id==='gc1')?a:[...a,{id:'gc1',type:'custodiaclassicasd',name:'Custodia chitarra classica (sopra armadio)',x:3.36,z:.68,w:1.16,d:.45,h:.17,rot:90,y:2.4},{id:'gc2',type:'gigbagsgsd',name:'Gigbag chitarra SG (sopra armadio)',x:3.36,z:2.11,w:1.02,d:.36,h:.06,rot:90,y:2.4}];
+const opiumadd=a=>a.some(i=>i.id==='g18')?a:[...a,{id:'g18',type:'tavolinoopium',name:'Tavolino intagliato (il vostro)',x:3.35,z:17.05,w:1.1,d:.6,h:.4,rot:270}];
 const libespo=a=>a.map(i=>i.id==='lb1'&&i.type==='libreria'?{...i,type:'libreriaespo',name:'Libreria espositiva (quadri e corona)'}:i);
 const lampfix=a=>a.map(i=>i.id==='l1'&&i.type==='piantana'&&i.w<.15?{...i,w:.2,d:.2,x:7.215}:i);
 const nightmore=a=>{a=a.map(i=>i.id==='n1'&&i.type==='comodino'?{...i,type:'comodinoalto',name:'Comodino a ripiani (sotto la finestra)',w:.45,d:.4,h:.98}:i);return a.some(i=>i.id==='n3')?a:[...a,{id:'n3',type:'comodinoalto',name:'Comodino alto a ripiani (tra i letti)',x:.2,z:2.05,w:.45,d:.4,h:2.0,rot:270}]};
@@ -1120,23 +1212,27 @@ const PROPOSAL_G=mk([
 ]);PROPOSAL_G.push(...GNEW.map(i=>({...i})));
 /* layout di default = layout reale dell'artefatto (2026-12-06): armadio 6 ante in camera genitori, divano beige, comò e comodini avorio, camino, lavanderia */
 PROPOSAL_G.splice(0,PROPOSAL_G.length,...JSON.parse('[{"d":0.5,"h":0.85,"id":"g1","name":"Lavabo","rot":0,"type":"lavabo","w":0.8,"x":8.2,"z":12.45},{"d":0.55,"h":0.42,"id":"g2","name":"Bidet","rot":180,"type":"bidet","w":0.38,"x":7.8,"z":13.7},{"d":0.55,"h":0.42,"id":"g3","name":"WC","rot":180,"type":"wc","w":0.38,"x":8.45,"z":13.7},{"d":2.1,"h":0.55,"id":"g5","name":"Letto matrimoniale","rot":90,"type":"letto2","w":1.7,"x":7.759,"z":16.5},{"d":1,"h":0.8,"id":"g9","name":"Divano letto tortora (il vostro)","rot":90,"type":"divanotaupe","w":2,"x":4.936,"z":3.3},{"d":0.6,"h":2.5,"id":"g10","name":"Armadio avorio 6 ante (il vostro)","rot":180,"type":"armadio6","w":3,"x":7,"z":19.1085},{"d":0.65,"h":1.85,"id":"k5","name":"Frigorifero","rot":90,"type":"frigo","w":0.6,"x":5.156,"z":10.15},{"d":0.6,"h":2.1,"id":"k4","name":"Colonna forno","rot":90,"type":"cuccolonna","w":0.6,"x":5.156,"z":9.55},{"d":0.6,"h":0.9,"id":"k3","name":"Base cucina","rot":90,"type":"cucbase","w":0.9,"x":5.156,"z":8.8},{"d":0.6,"h":0.9,"id":"k2","name":"Base con piano cottura","rot":90,"type":"cucfornelli","w":0.6,"x":5.156,"z":8.05},{"d":0.45,"h":1.1,"id":"k8","name":"Cappa","rot":90,"type":"cuccappa","w":0.6,"x":5.256,"z":8.05},{"d":0.6,"h":0.9,"id":"k1","name":"Lavello 2 vasche","rot":90,"type":"cuclavello","w":0.9,"x":5.156,"z":7.3},{"d":0.6,"h":0.9,"id":"k10","name":"Lavastoviglie","rot":90,"type":"cuclavastov","w":0.6,"x":5.156,"z":6.55},{"d":0.35,"h":0.7,"id":"k6","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":6.1},{"d":0.35,"h":0.7,"id":"k7","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":6.7},{"d":0.35,"h":0.7,"id":"k9","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":7.3},{"d":0.35,"h":0.7,"id":"k18","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":8.65},{"d":0.95,"h":0.76,"id":"k11","name":"Tavolo ovale cucina","rot":90,"type":"tavolovale","w":1.9,"x":3.5,"z":7.8},{"d":0.45,"h":0.87,"id":"k12","name":"Sedia verde","rot":270,"type":"sediaverde","w":0.45,"x":2.805,"z":8.25},{"d":0.45,"h":0.87,"id":"k13","name":"Sedia verde","rot":270,"type":"sediaverde","w":0.45,"x":2.805,"z":7.35},{"d":0.45,"h":0.87,"id":"k14","name":"Sedia verde","rot":90,"type":"sediaverde","w":0.45,"x":4.195,"z":8.25},{"d":0.45,"h":0.87,"id":"k15","name":"Sedia verde","rot":90,"type":"sediaverde","w":0.45,"x":4.195,"z":7.35},{"d":0.45,"h":0.87,"id":"k16","name":"Sedia verde","rot":180,"type":"sediaverde","w":0.45,"x":3.5,"z":8.97},{"d":0.45,"h":0.87,"id":"k17","name":"Sedia verde","rot":0,"type":"sediaverde","w":0.45,"x":3.5,"z":6.63},{"d":1.15,"h":0.9,"id":"imx80gkjguuu","name":"Divano beige (il vostro)","rot":270,"type":"divanopanna","w":3,"x":2.069,"z":17.05},{"d":0.48,"h":0.63,"id":"g13","name":"Comodino avorio (il vostro)","rot":0,"type":"comodinoav","w":0.57,"x":5.87,"z":19.2},{"d":0.48,"h":0.63,"id":"g14","name":"Comodino avorio (il vostro)","rot":0,"type":"comodinoav","w":0.57,"x":8.13,"z":19.2},{"d":0.48,"h":0.84,"id":"imx81eb5o5t0","name":"Comò avorio 4 cassetti (il vostro)","rot":270,"type":"comoav","w":1.13,"x":5.544,"z":16.45},{"d":0.48,"h":0.63,"id":"imx81elqfas2","name":"Comodino avorio (il vostro)","rot":90,"type":"comodinoav","w":0.57,"x":8.569,"z":17.637},{"d":0.48,"h":0.63,"id":"imx81erhv","name":"Comodino avorio (il vostro)","rot":90,"type":"comodinoav","w":0.57,"x":8.569,"z":15.35},{"d":0.04,"h":0.57,"id":"imx81f68buep","name":"Specchio quadrato avorio (il vostro)","rot":90,"type":"specchioav","w":0.57,"x":5.324,"y":1.1,"z":16.45},{"d":2.9,"h":0.012,"id":"imx81ft8yw79","name":"Tappeto Mia\'s Anna beige 200×290 (il vostro)","rot":0,"type":"tappetoanna","w":2,"x":2.95,"z":17},{"d":0.28,"h":2.7,"id":"g15","name":"Camino a bioetanolo in colonna","rot":90,"type":"caminobio","w":1.6,"x":4.9,"z":16.7},{"d":0.6,"h":2.4,"id":"g16","name":"Parete lavanderia (lavatrice, asciugatrice, cassetti, aspirapolvere)","rot":270,"type":"lavparete","w":3,"x":1.032,"z":2.9}]'));
+PROPOSAL_D.push(...guitaradd([]).map(i=>({...i})));
+PROPOSAL_G.push({id:'g18',type:'tavolinoopium',name:'Tavolino intagliato (il vostro)',x:3.35,z:17.05,w:1.1,d:.6,h:.4,rot:270});
 const INFO={
  G:['Piano terra: bagno e garage',[['Sanitari','lavabo, bidet, WC (posizioni dalla foto)'],['Porta basculante','300 × 235 cm, tocca per aprirla'],['Garage: impianti','bollitore, lavatrice, lavatoio, lampade, prese (posizioni a occhio dal video)'],['Muri e aperture','da planimetria catastale'],['Altezze','2,70 m · cucina 2,55–3,35 m · garage 2,65–3,70 m']]],
- D:['Idea di papà: armadio lungo, scrivania lunga in salotto',[['Camera doppia','3,66 × 4,07 m · 14,9 m²'],['Letti (larghezza × lunghezza)','131 × 200 cm'],['Piano materasso','≈ 50 cm da terra'],['Spazio tra i letti','≈ 145 cm'],['Armadio (sulla parete)','305 cm'],['Scrivania lunga, 2 postazioni','305 × 65 cm'],['Porta','si apre verso il salotto'],['Scrivania in camera','nessuna']]],
+ D:['Versione ideale: armadio lungo, scrivania lunga in salotto',[['Camera doppia','3,66 × 4,07 m · 14,9 m²'],['Letti (larghezza × lunghezza)','131 × 200 cm'],['Piano materasso','≈ 50 cm da terra'],['Spazio tra i letti','≈ 145 cm'],['Armadio (sulla parete)','305 cm'],['Scrivania lunga, 2 postazioni','305 × 65 cm'],['Porta','si apre verso il salotto'],['Scrivania in camera','nessuna']]],
+ S:['Versione senza muro: come la ideale, ma senza il muro in cartongesso (primo semestre)',[['Muro in cartongesso','non c\'è: camera e salotto sono un unico spazio'],['Porta camera','non c\'è'],['Resto','uguale alla versione ideale (copiata al primo avvio)']]],
  V:['Vuoto: solo il bagno',[['Stanza aperta, pianerottolo compreso','≈ 33,2 m²'],['Parte rettangolare','7,31 × 4,07 m · 29,8 m²'],['Pianerottolo','≈ 2,47 × 1,19 m'],['Bagno','≈ 3,61 × 2,24 m · 7,9 m²'],['Arrivo della scala','≈ 108 cm di larghezza']]]
 };
 
 /* ===== SALVATAGGIO (un documento per opzione) ===== */
-const OPTS={D:{path:'layout/p',key:'primo-piano-v4-p',base:[...PROPOSAL_D,...BATH,...CH_D,...DESKX],seed:[...BATH,...CH_D,...DESKX,...PROPOSAL_D.filter(i=>i.id==='dp')],f:1},V:{path:'layout/v',key:'primo-piano-v1-v',base:[...BATH,...SOFAS,...CH_V],seed:[...BATH,...SOFAS,...CH_V],f:1},G:{path:'layout/g4',key:'primo-piano-v4-g',base:PROPOSAL_G,seed:GNEW,f:1}};
+const NOWALL=a=>a.filter(i=>i.id!=='pw'&&i.id!=='d1');
+const OPTS={D:{path:'layout/p',key:'primo-piano-v4-p',base:[...PROPOSAL_D,...BATH,...CH_D,...DESKX],seed:[...BATH,...CH_D,...DESKX,...PROPOSAL_D.filter(i=>i.id==='dp')],f:1},V:{path:'layout/v',key:'primo-piano-v1-v',base:[...BATH,...SOFAS,...CH_V],seed:[...BATH,...SOFAS,...CH_V],f:1},S:{path:'layout/s',key:'primo-piano-v1-s',base:NOWALL(PROPOSAL_D).concat(BATH,CH_D,DESKX),seed:[],f:0},G:{path:'layout/g4',key:'primo-piano-v4-g',base:PROPOSAL_G,seed:GNEW,f:1}};
 const VIEW_ONLY=true;let cur='D',cur1='D',canWrite=false;
 const status=t=>$('save').textContent=t;
 const say=(o,t)=>{o.state=t;if(o===OPTS[cur])status(t)};
 for(const o of Object.values(OPTS)){
   Object.assign(o,{items:[],history:[],doc:null,dirty:false,writing:false,timer:null,state:'Salvato solo qui'});
-  o.items=clean(o.base);try{const s=localStorage.getItem(o.key);if(s){let a=JSON.parse(s);if(o.f&&!localStorage.getItem('bg6-'+o.key)){a=withSeed(a,o.seed,localStorage.getItem('bg5-'+o.key)?['g8']:null);localStorage.setItem('bg6-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg7-'+o.key)){a=kmove(a);localStorage.setItem('bg7-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg8-'+o.key)){a=withSeed(a,o.seed,['g9']);localStorage.setItem('bg8-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg9-'+o.key)){a=withSeed(a,o.seed,['g10']);localStorage.setItem('bg9-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg10-'+o.key)){a=withSeed(KV(a),KS(o),KVN);localStorage.setItem('bg10-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg11-'+o.key)){a=withSeed(kc(a),KS(o),['k10','k18']);localStorage.setItem('bg11-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg12-'+o.key)){a=withSeed(a,KS(o),KALL);localStorage.setItem('bg12-'+o.key,'1')}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg13-'+o.key)){a=kforce(a,KS(o));localStorage.setItem('bg13-'+o.key,'1')}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg14-'+o.key)){a=kforce(a,KS(o));localStorage.setItem('bg14-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg15-'+o.key)){a=sofaswap(a,o);localStorage.setItem('bg15-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg16-'+o.key)){a=withSeed(a,o.seed,['g12','g13','g14']);localStorage.setItem('bg16-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg17-'+o.key)){a=withSeed(a,o.seed,['g15']);localStorage.setItem('bg17-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg18-'+o.key)){a=bigcam(a);localStorage.setItem('bg18-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg19-'+o.key)){a=flipd1(a);localStorage.setItem('bg19-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg20-'+o.key)){a=withSeed(a,o.seed,['g16','g17']);localStorage.setItem('bg20-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg21-'+o.key)){a=nobasc(a);localStorage.setItem('bg21-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg22-'+o.key)){a=nowall(a);localStorage.setItem('bg22-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg23-'+o.key)){a=tallnight(a);localStorage.setItem('bg23-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg24-'+o.key)){a=nightmore(a);localStorage.setItem('bg24-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg25-'+o.key)){a=shelffix(a);localStorage.setItem('bg25-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg26-'+o.key)){a=lampadd(a);localStorage.setItem('bg26-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg27-'+o.key)){a=lampfix(a);localStorage.setItem('bg27-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg28-'+o.key)){a=libadd(a);localStorage.setItem('bg28-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg29-'+o.key)){a=libespo(a);localStorage.setItem('bg29-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}o.items=clean(a)}}catch(e){}
+  o.items=clean(o.base);try{const s=localStorage.getItem(o.key);if(s){let a=JSON.parse(s);if(o.f&&!localStorage.getItem('bg6-'+o.key)){a=withSeed(a,o.seed,localStorage.getItem('bg5-'+o.key)?['g8']:null);localStorage.setItem('bg6-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg7-'+o.key)){a=kmove(a);localStorage.setItem('bg7-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg8-'+o.key)){a=withSeed(a,o.seed,['g9']);localStorage.setItem('bg8-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg9-'+o.key)){a=withSeed(a,o.seed,['g10']);localStorage.setItem('bg9-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg10-'+o.key)){a=withSeed(KV(a),KS(o),KVN);localStorage.setItem('bg10-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg11-'+o.key)){a=withSeed(kc(a),KS(o),['k10','k18']);localStorage.setItem('bg11-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg12-'+o.key)){a=withSeed(a,KS(o),KALL);localStorage.setItem('bg12-'+o.key,'1')}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg13-'+o.key)){a=kforce(a,KS(o));localStorage.setItem('bg13-'+o.key,'1')}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg14-'+o.key)){a=kforce(a,KS(o));localStorage.setItem('bg14-'+o.key,'1')}if(o.f&&!localStorage.getItem('bg15-'+o.key)){a=sofaswap(a,o);localStorage.setItem('bg15-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg16-'+o.key)){a=withSeed(a,o.seed,['g12','g13','g14']);localStorage.setItem('bg16-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg17-'+o.key)){a=withSeed(a,o.seed,['g15']);localStorage.setItem('bg17-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg18-'+o.key)){a=bigcam(a);localStorage.setItem('bg18-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg19-'+o.key)){a=flipd1(a);localStorage.setItem('bg19-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg20-'+o.key)){a=withSeed(a,o.seed,['g16','g17']);localStorage.setItem('bg20-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg21-'+o.key)){a=nobasc(a);localStorage.setItem('bg21-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o.f&&o===OPTS.G&&!localStorage.getItem('bg22-'+o.key)){a=nowall(a);localStorage.setItem('bg22-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg23-'+o.key)){a=tallnight(a);localStorage.setItem('bg23-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg24-'+o.key)){a=nightmore(a);localStorage.setItem('bg24-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg25-'+o.key)){a=shelffix(a);localStorage.setItem('bg25-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg26-'+o.key)){a=lampadd(a);localStorage.setItem('bg26-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg27-'+o.key)){a=lampfix(a);localStorage.setItem('bg27-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg28-'+o.key)){a=libadd(a);localStorage.setItem('bg28-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg29-'+o.key)){a=libespo(a);localStorage.setItem('bg29-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.D&&!localStorage.getItem('bg31-'+o.key)){a=guitaradd(a);localStorage.setItem('bg31-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}if(o===OPTS.G&&!localStorage.getItem('bg30-'+o.key)){a=opiumadd(a);localStorage.setItem('bg30-'+o.key,'1');localStorage.setItem(o.key,JSON.stringify(a))}o.items=clean(a)}}catch(e){}
 }
-try{const s=localStorage.getItem('primo-piano-opt3');if(Object.hasOwn(OPTS,s)&&s!=='V')cur=s}catch(e){}
-const SNAP={"D":[{"d":0.1,"h":3.9,"id":"pw","name":"Parete camera","rot":90,"type":"parete","w":4.07,"x":3.71,"z":2.035},{"d":0.1,"h":2.14,"id":"d1","m":1,"name":"Porta camera","rot":90,"type":"porta","w":0.8,"x":3.71,"z":3.6},{"d":2,"h":0.55,"id":"b1","name":"Letto 1 (il vostro)","rot":270,"type":"letto15","w":1.31,"x":1.0000000000000002,"z":1.1500000000000001},{"d":2,"h":0.55,"id":"b2","name":"Letto 2","rot":270,"type":"letto15","w":1.31,"x":1.0000000000000002,"z":2.95},{"d":0.4,"h":0.98,"id":"n1","name":"Comodino a ripiani (sotto la finestra)","rot":270,"type":"comodinoalto","w":0.45,"x":0.20000000000000004,"z":0.22500000000000003},{"d":0.4,"h":2,"id":"n2","name":"Comodino alto a ripiani","rot":270,"type":"comodinoalto","w":0.45,"x":0.20000000000000004,"z":3.845},{"d":0.6,"h":2.4,"id":"a1","name":"Armadio","rot":90,"type":"armadio","w":3.05,"x":3.36,"z":1.525},{"d":0.06,"h":2.2,"id":"tv","name":"TV a parete 55\"","rot":90,"type":"tvparete","w":1.23,"x":7.285,"z":1.95},{"d":0.65,"h":0.75,"id":"s1","name":"Scrivania lunga (2 postazioni)","rot":90,"type":"scrivaniapc","w":3.05,"x":6.99,"z":1.8},{"d":0.5,"h":0.85,"id":"bg_lv","name":"Lavabo (ipotesi)","rot":0,"type":"lavabo","w":0.8,"x":2,"z":4.5},{"d":0.55,"h":0.42,"id":"bg_wc","name":"WC (ipotesi)","rot":180,"type":"wc","w":0.38,"x":1.35,"z":6.1},{"d":0.55,"h":0.42,"id":"bg_bd","name":"Bidet (ipotesi)","rot":180,"type":"bidet","w":0.38,"x":1.95,"z":6.1},{"d":1.05,"h":2.2,"id":"bg_dc","name":"Doccia dietro il muro (ipotesi)","rot":90,"type":"docciaaperta","w":1.05,"x":3.04,"z":5.86},{"d":0.72,"h":1.21,"id":"pt1","name":"Sedia ergonomica 1 (la vostra)","rot":270,"type":"poltrona","w":0.72,"x":6.45,"z":0.85},{"d":0.72,"h":1.21,"id":"pt2","name":"Sedia ergonomica 2 (la vostra)","rot":270,"type":"poltrona","w":0.72,"x":6.45,"z":2.35},{"d":0.24,"h":0.24,"id":"lp1","name":"Portatile (il vostro)","rot":90,"type":"portatile","w":0.34,"x":6.93,"y":0.75,"z":0.8},{"d":0.26,"h":0.39,"id":"ps1","name":"PlayStation 5 (di tuo fratello)","rot":90,"type":"ps5","w":0.1,"x":7.050000000000001,"y":0.75,"z":2.85},{"d":0.22,"h":0.04,"id":"ms1","name":"Mensola","rot":270,"type":"mensola","w":0.9,"x":0.11,"y":1.5,"z":1.35},{"d":0.22,"h":0.04,"id":"ms2","name":"Mensola","rot":270,"type":"mensola","w":0.5,"x":0.11000000000000008,"y":1.5,"z":2.555},{"d":0.22,"h":0.04,"id":"ms3","name":"Mensola","rot":0,"type":"mensola","w":1,"x":2.0500000000000003,"y":1.95,"z":3.9600000000000004},{"d":0.22,"h":0.04,"id":"ms4","name":"Mensola","rot":0,"type":"mensola","w":1.1,"x":1.45,"y":1.55,"z":0.11},{"d":2.3,"h":0.95,"id":"imx80fxeypfs","name":"Divano angolare (il vostro)","rot":270,"type":"divanoang","w":3.1,"x":4.9,"z":1.5500000000000003},{"d":0.4,"h":2,"id":"n3","name":"Comodino alto a ripiani (tra i letti)","rot":270,"type":"comodinoalto","w":0.45,"x":0.2,"z":2.05},{"d":0.2,"h":1.36,"id":"l1","name":"Piantana RGBIC Govee","rot":90,"type":"piantana","w":0.2,"x":7.215000000000001,"z":4.05},{"d":0.2,"h":2.2,"id":"lb1","name":"Libreria espositiva (quadri e corona)","rot":0,"type":"libreriaespo","w":2.5,"x":6.065,"z":0.1}],"V":[{"d":0.5,"h":0.85,"id":"bg_lv","name":"Lavabo (ipotesi)","rot":0,"type":"lavabo","w":0.8,"x":2,"z":4.5},{"d":0.55,"h":0.42,"id":"bg_wc","name":"WC (ipotesi)","rot":180,"type":"wc","w":0.38,"x":1.35,"z":6.1},{"d":0.55,"h":0.42,"id":"bg_bd","name":"Bidet (ipotesi)","rot":180,"type":"bidet","w":0.38,"x":1.95,"z":6.1},{"d":1.05,"h":2.2,"id":"bg_dc","name":"Doccia dietro il muro (ipotesi)","rot":90,"type":"docciaaperta","w":1.05,"x":3.04,"z":5.86},{"d":0.95,"h":0.82,"id":"sf_1","name":"Divano grigio-blu (esistente)","rot":270,"type":"divano","w":2.1,"x":4.26,"z":1.45},{"d":0.95,"h":0.82,"id":"sf_2","name":"Divano grigio-blu 2 (esistente)","rot":270,"type":"divano","w":1.6,"x":4.26,"z":3.15},{"d":0.77,"h":1.21,"id":"pt1","name":"Sedia ergonomica 1 (la vostra)","rot":270,"type":"poltrona","w":0.72,"x":6.55,"z":0.9},{"d":0.77,"h":1.21,"id":"pt2","name":"Sedia ergonomica 2 (la vostra)","rot":270,"type":"poltrona","w":0.72,"x":6.55,"z":1.8}],"G":[{"d":0.5,"h":0.85,"id":"g1","name":"Lavabo","rot":0,"type":"lavabo","w":0.8,"x":8.2,"z":12.450000000000001},{"d":0.55,"h":0.42,"id":"g2","name":"Bidet","rot":180,"type":"bidet","w":0.38,"x":7.8,"z":13.700000000000001},{"d":0.55,"h":0.42,"id":"g3","name":"WC","rot":180,"type":"wc","w":0.38,"x":8.45,"z":13.700000000000001},{"d":2.1,"h":0.55,"id":"g5","name":"Letto matrimoniale","rot":90,"type":"letto2","w":1.7,"x":7.759000000000001,"z":16.5},{"d":1,"h":0.8,"id":"g9","name":"Divano letto tortora (il vostro)","rot":90,"type":"divanotaupe","w":2,"x":4.936,"z":3.3000000000000007},{"d":0.6,"h":2.5,"id":"g10","name":"Armadio avorio 6 ante (il vostro)","rot":180,"type":"armadio6","w":3,"x":7,"z":19.1085},{"d":0.65,"h":1.85,"id":"k5","name":"Frigorifero","rot":90,"type":"frigo","w":0.6,"x":5.156000000000001,"z":10.15},{"d":0.6,"h":2.1,"id":"k4","name":"Colonna forno","rot":90,"type":"cuccolonna","w":0.6,"x":5.156000000000001,"z":9.55},{"d":0.6,"h":0.9,"id":"k3","name":"Base cucina","rot":90,"type":"cucbase","w":0.9,"x":5.156000000000001,"z":8.8},{"d":0.6,"h":0.9,"id":"k2","name":"Base con piano cottura","rot":90,"type":"cucfornelli","w":0.6,"x":5.156000000000001,"z":8.05},{"d":0.45,"h":1.1,"id":"k8","name":"Cappa","rot":90,"type":"cuccappa","w":0.6,"x":5.256,"z":8.05},{"d":0.6,"h":0.9,"id":"k1","name":"Lavello 2 vasche","rot":90,"type":"cuclavello","w":0.9,"x":5.156,"z":7.300000000000001},{"d":0.6,"h":0.9,"id":"k10","name":"Lavastoviglie","rot":90,"type":"cuclavastov","w":0.6,"x":5.156,"z":6.550000000000001},{"d":0.35,"h":0.7,"id":"k6","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":6.100000000000001},{"d":0.35,"h":0.7,"id":"k7","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":6.700000000000001},{"d":0.35,"h":0.7,"id":"k9","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":7.300000000000001},{"d":0.35,"h":0.7,"id":"k18","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":8.65},{"d":0.95,"h":0.76,"id":"k11","name":"Tavolo ovale cucina","rot":90,"type":"tavolovale","w":1.9,"x":3.5,"z":7.800000000000001},{"d":0.45,"h":0.87,"id":"k12","name":"Sedia verde","rot":270,"type":"sediaverde","w":0.45,"x":2.8049999999999997,"z":8.25},{"d":0.45,"h":0.87,"id":"k13","name":"Sedia verde","rot":270,"type":"sediaverde","w":0.45,"x":2.8049999999999997,"z":7.350000000000001},{"d":0.45,"h":0.87,"id":"k14","name":"Sedia verde","rot":90,"type":"sediaverde","w":0.45,"x":4.195,"z":8.25},{"d":0.45,"h":0.87,"id":"k15","name":"Sedia verde","rot":90,"type":"sediaverde","w":0.45,"x":4.195,"z":7.350000000000001},{"d":0.45,"h":0.87,"id":"k16","name":"Sedia verde","rot":180,"type":"sediaverde","w":0.45,"x":3.5,"z":8.97},{"d":0.45,"h":0.87,"id":"k17","name":"Sedia verde","rot":0,"type":"sediaverde","w":0.45,"x":3.5,"z":6.630000000000001},{"d":1.15,"h":0.9,"id":"imx80gkjguuu","name":"Divano beige (il vostro)","rot":270,"type":"divanopanna","w":3,"x":2.069,"z":17.05},{"d":0.48,"h":0.63,"id":"g13","name":"Comodino avorio (il vostro)","rot":0,"type":"comodinoav","w":0.57,"x":5.87,"z":19.2},{"d":0.48,"h":0.63,"id":"g14","name":"Comodino avorio (il vostro)","rot":0,"type":"comodinoav","w":0.57,"x":8.129999999999999,"z":19.2},{"d":0.48,"h":0.84,"id":"imx81eb5o5t0","name":"Com\u00f2 avorio 4 cassetti (il vostro)","rot":270,"type":"comoav","w":1.13,"x":5.5440000000000005,"z":16.45},{"d":0.48,"h":0.63,"id":"imx81elqfas2","name":"Comodino avorio (il vostro)","rot":90,"type":"comodinoav","w":0.57,"x":8.569,"z":17.637},{"d":0.48,"h":0.63,"id":"imx81erhv","name":"Comodino avorio (il vostro)","rot":90,"type":"comodinoav","w":0.57,"x":8.569,"z":15.350000000000001},{"d":0.04,"h":0.57,"id":"imx81f68buep","name":"Specchio quadrato avorio (il vostro)","rot":90,"type":"specchioav","w":0.57,"x":5.324,"y":1.1,"z":16.45},{"d":2.9,"h":0.012,"id":"imx81ft8yw79","name":"Tappeto Mia's Anna beige 200\u00d7290 (il vostro)","rot":0,"type":"tappetoanna","w":2,"x":2.95,"z":17},{"d":0.28,"h":2.7,"id":"g15","name":"Camino a bioetanolo in colonna","rot":90,"type":"caminobio","w":1.6,"x":4.9,"z":16.700000000000003},{"d":0.6,"h":2.4,"id":"g16","name":"Parete lavanderia (lavatrice, asciugatrice, cassetti, aspira","rot":270,"type":"lavparete","w":3,"x":1.032,"z":2.900000000000002}]};for(const [n,o] of Object.entries(OPTS))o.items=clean(SNAP[n]);
+try{const s=localStorage.getItem('primo-piano-opt3');if(Object.hasOwn(OPTS,s)&&s!=='V'&&s!=='G')cur=s}catch(e){}
+const SNAP={"D":[{"d":0.1,"h":3.9,"id":"pw","name":"Parete camera","rot":90,"type":"parete","w":4.07,"x":3.71,"z":2.035},{"d":0.1,"h":2.14,"id":"d1","m":1,"name":"Porta camera","rot":90,"type":"porta","w":0.8,"x":3.71,"z":3.6},{"d":2,"h":0.55,"id":"b1","name":"Letto 1 (il vostro)","rot":270,"type":"letto15","w":1.31,"x":1.0000000000000002,"z":1.1500000000000001},{"d":2,"h":0.55,"id":"b2","name":"Letto 2","rot":270,"type":"letto15","w":1.31,"x":1.0000000000000002,"z":2.95},{"d":0.4,"h":0.98,"id":"n1","name":"Comodino a ripiani (sotto la finestra)","rot":270,"type":"comodinoalto","w":0.45,"x":0.20000000000000004,"z":0.22500000000000003},{"d":0.4,"h":2,"id":"n2","name":"Comodino alto a ripiani","rot":270,"type":"comodinoalto","w":0.45,"x":0.20000000000000004,"z":3.845},{"d":0.6,"h":2.4,"id":"a1","name":"Armadio","rot":90,"type":"armadio","w":3.05,"x":3.36,"z":1.525},{"d":0.06,"h":2.2,"id":"tv","name":"TV a parete 55\"","rot":90,"type":"tvparete","w":1.23,"x":7.285,"z":1.95},{"d":0.65,"h":0.75,"id":"s1","name":"Scrivania lunga (2 postazioni)","rot":90,"type":"scrivaniapc","w":3.05,"x":6.99,"z":1.8},{"d":0.5,"h":0.85,"id":"bg_lv","name":"Lavabo (ipotesi)","rot":0,"type":"lavabo","w":0.8,"x":2,"z":4.5},{"d":0.55,"h":0.42,"id":"bg_wc","name":"WC (ipotesi)","rot":180,"type":"wc","w":0.38,"x":1.35,"z":6.1},{"d":0.55,"h":0.42,"id":"bg_bd","name":"Bidet (ipotesi)","rot":180,"type":"bidet","w":0.38,"x":1.95,"z":6.1},{"d":1.05,"h":2.2,"id":"bg_dc","name":"Doccia dietro il muro (ipotesi)","rot":90,"type":"docciaaperta","w":1.05,"x":3.04,"z":5.86},{"d":0.72,"h":1.21,"id":"pt1","name":"Sedia ergonomica 1 (la vostra)","rot":270,"type":"poltrona","w":0.72,"x":6.550000000000001,"z":1.05},{"d":0.72,"h":1.21,"id":"pt2","name":"Sedia ergonomica 2 (la vostra)","rot":270,"type":"poltrona","w":0.72,"x":6.45,"z":2.35},{"d":0.24,"h":0.24,"id":"lp1","name":"Portatile (il vostro)","rot":90,"type":"portatile","w":0.34,"x":6.93,"y":0.75,"z":0.8},{"d":0.26,"h":0.39,"id":"ps1","name":"PlayStation 5 (di tuo fratello)","rot":90,"type":"ps5","w":0.1,"x":7.050000000000001,"y":0.75,"z":2.85},{"d":0.22,"h":0.04,"id":"ms1","name":"Mensola","rot":270,"type":"mensola","w":0.9,"x":0.11,"y":1.5,"z":1.35},{"d":0.22,"h":0.04,"id":"ms2","name":"Mensola","rot":270,"type":"mensola","w":0.5,"x":0.11000000000000008,"y":1.5,"z":2.555},{"d":0.22,"h":0.04,"id":"ms3","name":"Mensola","rot":0,"type":"mensola","w":1,"x":2.0500000000000003,"y":1.95,"z":3.9600000000000004},{"d":0.22,"h":0.04,"id":"ms4","name":"Mensola","rot":0,"type":"mensola","w":1.1,"x":1.45,"y":1.55,"z":0.11},{"d":2.3,"h":0.95,"id":"imx80fxeypfs","name":"Divano angolare (il vostro)","rot":270,"type":"divanoang","w":3.1,"x":4.9,"z":1.5500000000000003},{"d":0.4,"h":2,"id":"n3","name":"Comodino alto a ripiani (tra i letti)","rot":270,"type":"comodinoalto","w":0.45,"x":0.2,"z":2.05},{"d":0.2,"h":2.2,"id":"lb1","name":"Libreria espositiva (quadri e corona)","rot":0,"type":"libreriaespo","w":2.5,"x":6.065,"z":0.1},{"d":0.45,"h":0.17,"id":"gc1","name":"Custodia chitarra classica (sopra armadio)","rot":90,"type":"custodiaclassicasd","w":1.16,"x":3.36,"y":2.4,"z":0.68},{"d":0.36,"h":0.06,"id":"gc2","name":"Gigbag chitarra SG (sopra armadio)","rot":90,"type":"gigbagsgsd","w":1.02,"x":3.36,"y":2.4,"z":2.11}],"V":[{"d":0.5,"h":0.85,"id":"bg_lv","name":"Lavabo (ipotesi)","rot":0,"type":"lavabo","w":0.8,"x":2,"z":4.5},{"d":0.55,"h":0.42,"id":"bg_wc","name":"WC (ipotesi)","rot":180,"type":"wc","w":0.38,"x":1.35,"z":6.1},{"d":0.55,"h":0.42,"id":"bg_bd","name":"Bidet (ipotesi)","rot":180,"type":"bidet","w":0.38,"x":1.95,"z":6.1},{"d":1.05,"h":2.2,"id":"bg_dc","name":"Doccia dietro il muro (ipotesi)","rot":90,"type":"docciaaperta","w":1.05,"x":3.04,"z":5.86},{"d":0.95,"h":0.82,"id":"sf_1","name":"Divano grigio-blu (esistente)","rot":270,"type":"divano","w":2.1,"x":4.26,"z":1.45},{"d":0.95,"h":0.82,"id":"sf_2","name":"Divano grigio-blu 2 (esistente)","rot":270,"type":"divano","w":1.6,"x":4.26,"z":3.15},{"d":0.77,"h":1.21,"id":"pt1","name":"Sedia ergonomica 1 (la vostra)","rot":270,"type":"poltrona","w":0.72,"x":6.55,"z":0.9},{"d":0.77,"h":1.21,"id":"pt2","name":"Sedia ergonomica 2 (la vostra)","rot":270,"type":"poltrona","w":0.72,"x":6.55,"z":1.8}],"S":[{"d":2,"h":0.55,"id":"b1","name":"Letto 1 (il vostro)","rot":270,"type":"letto15","w":1.31,"x":1.0000000000000002,"z":1.1500000000000001},{"d":2,"h":0.55,"id":"b2","name":"Letto 2","rot":270,"type":"letto15","w":1.31,"x":1.0000000000000002,"z":2.95},{"d":0.4,"h":0.98,"id":"n1","name":"Comodino a ripiani (sotto la finestra)","rot":270,"type":"comodinoalto","w":0.45,"x":0.20000000000000004,"z":0.22500000000000003},{"d":0.4,"h":2,"id":"n2","name":"Comodino alto a ripiani","rot":270,"type":"comodinoalto","w":0.45,"x":0.20000000000000004,"z":3.845},{"d":0.6,"h":2.4,"id":"a1","name":"Armadio","rot":90,"type":"armadio","w":3.05,"x":3.36,"z":1.525},{"d":0.06,"h":2.2,"id":"tv","name":"TV a parete 55\"","rot":90,"type":"tvparete","w":1.23,"x":7.285,"z":1.95},{"d":0.65,"h":0.75,"id":"s1","name":"Scrivania lunga (2 postazioni)","rot":90,"type":"scrivaniapc","w":3.05,"x":6.99,"z":1.8},{"d":0.5,"h":0.85,"id":"bg_lv","name":"Lavabo (ipotesi)","rot":0,"type":"lavabo","w":0.8,"x":2,"z":4.5},{"d":0.55,"h":0.42,"id":"bg_wc","name":"WC (ipotesi)","rot":180,"type":"wc","w":0.38,"x":1.35,"z":6.1},{"d":0.55,"h":0.42,"id":"bg_bd","name":"Bidet (ipotesi)","rot":180,"type":"bidet","w":0.38,"x":1.95,"z":6.1},{"d":1.05,"h":2.2,"id":"bg_dc","name":"Doccia dietro il muro (ipotesi)","rot":90,"type":"docciaaperta","w":1.05,"x":3.04,"z":5.86},{"d":0.72,"h":1.21,"id":"pt1","name":"Sedia ergonomica 1 (la vostra)","rot":270,"type":"poltrona","w":0.72,"x":6.550000000000001,"z":1.05},{"d":0.72,"h":1.21,"id":"pt2","name":"Sedia ergonomica 2 (la vostra)","rot":270,"type":"poltrona","w":0.72,"x":6.45,"z":2.35},{"d":0.24,"h":0.24,"id":"lp1","name":"Portatile (il vostro)","rot":90,"type":"portatile","w":0.34,"x":6.93,"y":0.75,"z":0.8},{"d":0.26,"h":0.39,"id":"ps1","name":"PlayStation 5 (di tuo fratello)","rot":90,"type":"ps5","w":0.1,"x":7.050000000000001,"y":0.75,"z":2.85},{"d":0.22,"h":0.04,"id":"ms1","name":"Mensola","rot":270,"type":"mensola","w":0.9,"x":0.11,"y":1.5,"z":1.35},{"d":0.22,"h":0.04,"id":"ms2","name":"Mensola","rot":270,"type":"mensola","w":0.5,"x":0.11000000000000008,"y":1.5,"z":2.555},{"d":0.22,"h":0.04,"id":"ms3","name":"Mensola","rot":0,"type":"mensola","w":1,"x":2.0500000000000003,"y":1.95,"z":3.9600000000000004},{"d":0.22,"h":0.04,"id":"ms4","name":"Mensola","rot":0,"type":"mensola","w":1.1,"x":1.45,"y":1.55,"z":0.11},{"d":2.3,"h":0.95,"id":"imx80fxeypfs","name":"Divano angolare (il vostro)","rot":270,"type":"divanoang","w":3.1,"x":4.9,"z":1.5500000000000003},{"d":0.4,"h":2,"id":"n3","name":"Comodino alto a ripiani (tra i letti)","rot":270,"type":"comodinoalto","w":0.45,"x":0.2,"z":2.05},{"d":0.2,"h":2.2,"id":"lb1","name":"Libreria espositiva (quadri e corona)","rot":0,"type":"libreriaespo","w":2.5,"x":6.065,"z":0.1},{"d":0.45,"h":0.17,"id":"gc1","name":"Custodia chitarra classica (sopra armadio)","rot":90,"type":"custodiaclassicasd","w":1.16,"x":3.36,"y":2.4,"z":0.68},{"d":0.36,"h":0.06,"id":"gc2","name":"Gigbag chitarra SG (sopra armadio)","rot":90,"type":"gigbagsgsd","w":1.02,"x":3.36,"y":2.4,"z":2.11}],"G":[{"d":0.5,"h":0.85,"id":"g1","name":"Lavabo","rot":0,"type":"lavabo","w":0.8,"x":8.2,"z":12.450000000000001},{"d":0.55,"h":0.42,"id":"g2","name":"Bidet","rot":180,"type":"bidet","w":0.38,"x":7.8,"z":13.700000000000001},{"d":0.55,"h":0.42,"id":"g3","name":"WC","rot":180,"type":"wc","w":0.38,"x":8.45,"z":13.700000000000001},{"d":2.1,"h":0.55,"id":"g5","name":"Letto matrimoniale","rot":90,"type":"letto2","w":1.7,"x":7.759000000000001,"z":16.5},{"d":1,"h":0.8,"id":"g9","name":"Divano letto tortora (il vostro)","rot":90,"type":"divanotaupe","w":2,"x":4.936,"z":3.3000000000000007},{"d":0.6,"h":2.5,"id":"g10","name":"Armadio avorio 6 ante (il vostro)","rot":180,"type":"armadio6","w":3,"x":7,"z":19.1085},{"d":0.65,"h":1.85,"id":"k5","name":"Frigorifero","rot":90,"type":"frigo","w":0.6,"x":5.156000000000001,"z":10.15},{"d":0.6,"h":2.1,"id":"k4","name":"Colonna forno","rot":90,"type":"cuccolonna","w":0.6,"x":5.156000000000001,"z":9.55},{"d":0.6,"h":0.9,"id":"k3","name":"Base cucina","rot":90,"type":"cucbase","w":0.9,"x":5.156000000000001,"z":8.8},{"d":0.6,"h":0.9,"id":"k2","name":"Base con piano cottura","rot":90,"type":"cucfornelli","w":0.6,"x":5.156000000000001,"z":8.05},{"d":0.45,"h":1.1,"id":"k8","name":"Cappa","rot":90,"type":"cuccappa","w":0.6,"x":5.256,"z":8.05},{"d":0.6,"h":0.9,"id":"k1","name":"Lavello 2 vasche","rot":90,"type":"cuclavello","w":0.9,"x":5.156,"z":7.300000000000001},{"d":0.6,"h":0.9,"id":"k10","name":"Lavastoviglie","rot":90,"type":"cuclavastov","w":0.6,"x":5.156,"z":6.550000000000001},{"d":0.35,"h":0.7,"id":"k6","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":6.100000000000001},{"d":0.35,"h":0.7,"id":"k7","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":6.700000000000001},{"d":0.35,"h":0.7,"id":"k9","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":7.300000000000001},{"d":0.35,"h":0.7,"id":"k18","name":"Pensile","rot":90,"type":"cucpensile","w":0.6,"x":5.276,"z":8.65},{"d":0.95,"h":0.76,"id":"k11","name":"Tavolo ovale cucina","rot":90,"type":"tavolovale","w":1.9,"x":3.5,"z":7.800000000000001},{"d":0.45,"h":0.87,"id":"k12","name":"Sedia verde","rot":270,"type":"sediaverde","w":0.45,"x":2.8049999999999997,"z":8.25},{"d":0.45,"h":0.87,"id":"k13","name":"Sedia verde","rot":270,"type":"sediaverde","w":0.45,"x":2.8049999999999997,"z":7.350000000000001},{"d":0.45,"h":0.87,"id":"k14","name":"Sedia verde","rot":90,"type":"sediaverde","w":0.45,"x":4.195,"z":8.25},{"d":0.45,"h":0.87,"id":"k15","name":"Sedia verde","rot":90,"type":"sediaverde","w":0.45,"x":4.195,"z":7.350000000000001},{"d":0.45,"h":0.87,"id":"k16","name":"Sedia verde","rot":180,"type":"sediaverde","w":0.45,"x":3.5,"z":8.97},{"d":0.45,"h":0.87,"id":"k17","name":"Sedia verde","rot":0,"type":"sediaverde","w":0.45,"x":3.5,"z":6.63},{"d":1.15,"h":0.9,"id":"imx80gkjguuu","name":"Divano beige (il vostro)","rot":270,"type":"divanopanna","w":3,"x":2.069,"z":16.75},{"d":0.48,"h":0.63,"id":"g13","name":"Comodino avorio (il vostro)","rot":0,"type":"comodinoav","w":0.57,"x":5.87,"z":19.2},{"d":0.48,"h":0.63,"id":"g14","name":"Comodino avorio (il vostro)","rot":0,"type":"comodinoav","w":0.57,"x":8.129999999999999,"z":19.2},{"d":0.48,"h":0.84,"id":"imx81eb5o5t0","name":"Com\u00f2 avorio 4 cassetti (il vostro)","rot":270,"type":"comoav","w":1.13,"x":5.5440000000000005,"z":16.45},{"d":0.48,"h":0.63,"id":"imx81elqfas2","name":"Comodino avorio (il vostro)","rot":90,"type":"comodinoav","w":0.57,"x":8.569,"z":17.637},{"d":0.48,"h":0.63,"id":"imx81erhv","name":"Comodino avorio (il vostro)","rot":90,"type":"comodinoav","w":0.57,"x":8.569,"z":15.350000000000001},{"d":0.04,"h":0.57,"id":"imx81f68buep","name":"Specchio quadrato avorio (il vostro)","rot":90,"type":"specchioav","w":0.57,"x":5.324,"y":1.1,"z":16.45},{"d":2.9,"h":0.012,"id":"imx81ft8yw79","name":"Tappeto Mia's Anna beige 200\u00d7290 (il vostro)","rot":0,"type":"tappetoanna","w":2,"x":2.95,"z":16.7},{"d":0.28,"h":2.7,"id":"g15","name":"Camino a bioetanolo in colonna","rot":90,"type":"caminobio","w":1.6,"x":4.9,"z":16.700000000000003},{"d":0.6,"h":2.4,"id":"g16","name":"Parete lavanderia (lavatrice, asciugatrice, cassetti, aspira","rot":270,"type":"lavparete","w":3,"x":1.032,"z":2.900000000000002},{"d":0.6,"h":0.4,"id":"g18","name":"Tavolino intagliato (il vostro)","rot":270,"type":"tavolinoopium","w":1.1,"x":3.3000000000000003,"z":16.7}]};for(const [n,o] of Object.entries(OPTS))if(SNAP[n])o.items=clean(SNAP[n]);
 items=OPTS[cur].items;history=OPTS[cur].history;
 const snapshot=()=>JSON.stringify(items);
 function commit(){
@@ -1148,7 +1244,7 @@ function commit(){
 async function flush(o){
   if(o.writing||!o.dirty||!o.doc)return;
   o.writing=true;o.dirty=false;
-  try{await o.doc.set({items:JSON.parse(JSON.stringify(o.items)),ver:29});if(!o.dirty)say(o,'Salvato')}
+  try{await o.doc.set({items:JSON.parse(JSON.stringify(o.items)),ver:31});if(!o.dirty)say(o,'Salvato')}
   catch(e){if(e&&e.code==='unavailable'){o.dirty=true;setTimeout(()=>flush(o),1500+Math.random()*1000)}else{canWrite=false;say(o,'Salvato solo qui')}}
   o.writing=false;if(o.dirty&&canWrite){clearTimeout(o.timer);o.timer=setTimeout(()=>flush(o),600)}
 }
@@ -1161,19 +1257,26 @@ status(OPTS[cur].state);
       const timer=setTimeout(()=>say(o,'Archivio non raggiungibile'),10000);
       o.doc.onSnapshot(snap=>{
         if(!snap.metadata.fromCache)clearTimeout(timer);
-        if(!snap.exists){if(!snap.metadata.fromCache&&!o.dirty&&!o.writing)say(o,'Salvato');return}
+        if(!snap.exists){if(!snap.metadata.fromCache&&!o.dirty&&!o.writing){say(o,'Salvato');if(name==='S'){o.none=true;seedS()}}return}
+        if(name==='D')o.got=true;
         if(o.dirty||o.writing||(drag&&name===cur))return;
-        const dd=snap.data();let ni=dd.items;if(o.f&&dd.ver!==29&&Array.isArray(ni)){if(dd.ver!==28){if(dd.ver!==27){if(dd.ver!==26){if(dd.ver!==25){if(dd.ver!==24){if(dd.ver!==23){if(dd.ver!==22){if(dd.ver!==21){if(dd.ver!==20){if(dd.ver!==19){if(dd.ver!==18){if(dd.ver!==17){if(dd.ver!==16){if(dd.ver!==15){if(dd.ver!==14){if(dd.ver!==11){if(dd.ver!==10){if(dd.ver!==8&&dd.ver!==9){if(dd.ver<6||dd.ver===undefined)ni=withSeed(ni,o.seed,dd.ver===5?['g8']:null);if(dd.ver!==7)ni=kmove(ni);ni=withSeed(ni,o.seed,['g9'])}if(dd.ver!==9)ni=withSeed(ni,o.seed,['g10']);ni=withSeed(KV(ni),KS(o),KVN)}ni=withSeed(kc(ni),KS(o),['k10','k18'])}if(dd.ver!==12&&dd.ver!==13)ni=withSeed(ni,KS(o),KALL);if(o===OPTS.G)ni=kforce(ni,KS(o))}ni=sofaswap(ni,o)}if(o===OPTS.G)ni=withSeed(ni,o.seed,['g12','g13','g14'])}if(o===OPTS.G)ni=withSeed(ni,o.seed,['g15'])}if(o===OPTS.G)ni=bigcam(ni)}if(o===OPTS.D)ni=flipd1(ni)}if(o===OPTS.G)ni=withSeed(ni,o.seed,['g16','g17'])}if(o===OPTS.G)ni=nobasc(ni)}if(o===OPTS.G)ni=nowall(ni)}if(o===OPTS.D)ni=tallnight(ni)}if(o===OPTS.D)ni=nightmore(ni)}if(o===OPTS.D)ni=shelffix(ni)}if(o===OPTS.D)ni=lampadd(ni)}if(o===OPTS.D)ni=lampfix(ni)}if(o===OPTS.D)ni=libadd(ni)}if(o===OPTS.D)ni=libespo(ni);o.dirty=true;setTimeout(()=>flush(o),800)}const next=clean(ni);
+        const dd=snap.data();let ni=dd.items;if(o.f&&dd.ver!==31&&Array.isArray(ni)){if(dd.ver!==30){if(dd.ver!==29){if(dd.ver!==28){if(dd.ver!==27){if(dd.ver!==26){if(dd.ver!==25){if(dd.ver!==24){if(dd.ver!==23){if(dd.ver!==22){if(dd.ver!==21){if(dd.ver!==20){if(dd.ver!==19){if(dd.ver!==18){if(dd.ver!==17){if(dd.ver!==16){if(dd.ver!==15){if(dd.ver!==14){if(dd.ver!==11){if(dd.ver!==10){if(dd.ver!==8&&dd.ver!==9){if(dd.ver<6||dd.ver===undefined)ni=withSeed(ni,o.seed,dd.ver===5?['g8']:null);if(dd.ver!==7)ni=kmove(ni);ni=withSeed(ni,o.seed,['g9'])}if(dd.ver!==9)ni=withSeed(ni,o.seed,['g10']);ni=withSeed(KV(ni),KS(o),KVN)}ni=withSeed(kc(ni),KS(o),['k10','k18'])}if(dd.ver!==12&&dd.ver!==13)ni=withSeed(ni,KS(o),KALL);if(o===OPTS.G)ni=kforce(ni,KS(o))}ni=sofaswap(ni,o)}if(o===OPTS.G)ni=withSeed(ni,o.seed,['g12','g13','g14'])}if(o===OPTS.G)ni=withSeed(ni,o.seed,['g15'])}if(o===OPTS.G)ni=bigcam(ni)}if(o===OPTS.D)ni=flipd1(ni)}if(o===OPTS.G)ni=withSeed(ni,o.seed,['g16','g17'])}if(o===OPTS.G)ni=nobasc(ni)}if(o===OPTS.G)ni=nowall(ni)}if(o===OPTS.D)ni=tallnight(ni)}if(o===OPTS.D)ni=nightmore(ni)}if(o===OPTS.D)ni=shelffix(ni)}if(o===OPTS.D)ni=lampadd(ni)}if(o===OPTS.D)ni=lampfix(ni)}if(o===OPTS.D)ni=libadd(ni)}if(o===OPTS.D)ni=libespo(ni)}if(o===OPTS.G)ni=opiumadd(ni)}if(o===OPTS.D)ni=guitaradd(ni);o.dirty=true;setTimeout(()=>flush(o),800)}const next=clean(ni);
         if(JSON.stringify(next)!==JSON.stringify(name===cur?items:o.items)){
           o.items=next;o.history=[];
           try{localStorage.setItem(o.key,JSON.stringify(next))}catch(e){}
           if(name===cur){items=next;history=o.history;refresh()}
         }
-        say(o,'Salvato');
+        say(o,'Salvato');if(name==='D')seedS();
       },()=>{clearTimeout(timer);o.doc=null;say(o,'Salvato solo qui')});
     }
   }catch(e){status('Salvato solo qui')}
 })();
+function seedS(){
+  const o=OPTS.S,d=OPTS.D;if(o.seeded||!o.none||!d.got||!o.doc)return;o.seeded=true;
+  o.items=clean(NOWALL(d.items));o.history=[];try{localStorage.setItem(o.key,JSON.stringify(o.items))}catch(e){}
+  if(cur==='S'){items=o.items;history=o.history;refresh()}
+  o.dirty=true;flush(o)
+}
 function showOption(){
   document.querySelectorAll('.seg.opt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.o===cur));
 }
@@ -1335,7 +1438,7 @@ function up(e){
     measurePts.push(q);drawMeasure();refresh();return;
   }
   if(view==='inside'){
-    if(inRoom&&!HOLES.some(([a,b,c,d])=>p.x>a&&p.x<b&&p.z>c&&p.z<d)&&!blocked(p)){eye.set(Math.min(W-.25,Math.max(.25,p.x)),1.65,Math.min(D-.25,Math.max(.25,p.z)));aim()}
+    if(inRoom&&!HOLES.some(([a,b,c,d])=>p.x>a&&p.x<b&&p.z>c&&p.z<d)&&STAIR_N(level===0?p.x-OX:p.x,level===0?p.z-OFZ:p.z)===null&&!blocked(p)){stairH=stairBase();eye.set(Math.min(W-.25,Math.max(.25,p.x)),1.65,Math.min(D-.25,Math.max(.25,p.z)));aim()}
     return;
   }
   selected=wallTap;wallTap=null;refresh();
@@ -1371,7 +1474,7 @@ function setView(v){
   view=v;document.querySelectorAll('.seg.view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
   const asp=camera.aspect||1;
   controls.enabled=v!=='inside';camera.up.set(0,1,0);
-  if(v==='inside'){camera.fov=asp<1?85:70;camera.near=.1;camera.updateProjectionMatrix();if(level===0){yaw=Math.PI;pitch=-.05;eye.set(OX+1.8,1.65,gz(8.3))}else{yaw=.75;pitch=-.12;eye.set(5.9,1.65,3.9)}aim()}
+  if(v==='inside'){camera.fov=asp<1?85:70;camera.near=.1;camera.updateProjectionMatrix();stairH=stairBase();if(level===0){yaw=Math.PI;pitch=-.05;eye.set(OX+1.8,1.65,gz(8.3))}else{yaw=.75;pitch=-.12;eye.set(5.9,1.65,3.9)}aim()}
   else{
     camera.fov=v==='plan'?4:40;camera.near=v==='plan'?1:.1;camera.updateProjectionMatrix();
     const EX=level===0?{x:3.05,z:11.2,w:15.6,d:24.8}:{x:W/2,z:D/2,w:W,d:D};
@@ -1387,6 +1490,10 @@ function setView(v){
   insideUI(v);refresh();
 }
 function wallVisibility(){
+  /* dentro, dal piano terra: il primo piano si vede sopra, nel suo posto reale, così la scala continua senza divisori */
+  const up=level===0&&view==='inside';L1.visible=up||level===1;L1.position.set(up?OX:0,up?HT:0,up?OFZ:0);const dn=level===1&&view==='inside'; /* dentro, dal primo piano: il piano terra si vede sotto, nel suo posto reale */
+  if(level===1){L0.visible=dn;L0.position.set(dn?-OX:0,dn?-HT:0,dn?-OFZ:0);if(dn){g0Hi.visible=true;g0Lo.visible=false;g0Ceil.visible=true}g0Ceil.children.forEach(m=>{if(m.userData.slab)m.visible=!dn})}else{L0.position.set(0,0,0);g0Ceil.children.forEach(m=>{if(m.userData.slab)m.visible=true})}
+  PITS.forEach(o=>{if(dn)o.visible=false;else if(o.userData.pw){o.visible=true;o.scale.y=up?.34/3:1;o.position.y=up?-.17:-1.5}else o.visible=!up});
   if(level===0){const lowG=view==='plan'||view==='cut';g0Hi.visible=!lowG;g0Lo.visible=lowG;g0Ceil.visible=view==='inside';return}
   const c=camera.position;
   const out={left:c.x<0,right:c.x>W,top:c.z<0,bottom:c.z>D};
@@ -1508,7 +1615,7 @@ $('info').onclick=()=>{const o=$('data').classList.contains('open');closeSheets(
 $('prop').onclick=()=>{push();items=OPTS[cur].base.map(i=>({...i}));selected=null;commit();closeSheets();setView('plan')};
 document.querySelectorAll('.seg.opt button').forEach(b=>b.onclick=()=>{closeSheets();setOption(b.dataset.o)});
 showOption();
-function setLevel(n){
+function setLevel(n,keepIn){
   if(drag||n===level)return;
   OPTS[cur].items=items;OPTS[cur].history=history;if(level===1)cur1=cur;
   level=n;const Gx=n===0?L0G:L1G;
@@ -1519,7 +1626,8 @@ function setLevel(n){
   document.querySelector('.seg.opt').style.display=n===1?'':'none';
   $('d1').style.display=n===1?'':'none';$('d0').style.display=n===0?'':'none';$('dtitle').textContent=n===0?'Misure del piano terra':'Misure del primo piano';
   try{localStorage.setItem('primo-piano-lvl',n)}catch(e){}
-  status(OPTS[cur].state);showOption();closeSheets();setView(view==='inside'?'cut':view);
+  status(OPTS[cur].state);showOption();closeSheets();
+  if(keepIn){if(roomsLevel!==level)renderRooms();refresh()}else setView(view==='inside'?'cut':view);
 }
 document.querySelectorAll('.seg.lvl button').forEach(b=>b.onclick=()=>setLevel(+b.dataset.l));
 /* ===== barra stanze, spostamento fluido, camminata WASD / joystick ===== */
@@ -1541,9 +1649,44 @@ function tween(fn,ms=550){const t0=performance.now(),run=++tweenRun;(function f(
 /* collisioni: confini del piano, muri interni, vuoti, ostacoli esterni, mobili */
 const NOSOLID=new Set(['tappeto','tappetoanna','porta','mensola','tvparete','portatile','ps5','specchio','specchioav','cucpensile','cuccappa','sedia','sediaverde','poltrona']);
 function bounds(){return level===0?{x0:-6.1+OX+.1,x1:9.2+OX-.05,z0:gz(21.7)+.1,z1:gz(-2.5)-.1}:{x0:0,x1:W,z0:0,z1:D}}
+/* scala percorribile: STAIR_N = numero di alzata del gradino nel punto x,z (sistema primo piano); null se fuori scala. 3 gradini verso sud (n1-3), pianerottolo n4, 9 gradini verso ovest (n5-13), pianerottolo n13, poi n14 e n15 verso nord, piano terra = n16 (16 alzate da 19 cm = 3,04 m) */
+const HT=3.04,SW1=L1G.W,SD1=L1G.D,OFZ=OZ-SD1;
+const STAIR_N=(x,z)=>{
+  if(x>=6.23&&x<=SW1&&z>=4.47&&z<5.31)return 1+Math.min(2,Math.floor((z-4.47)/.28));
+  if(x>=6.23&&x<=SW1&&z>=5.31&&z<=SD1)return 4;
+  if(x>=3.72&&x<6.23&&z>=5.31&&z<=SD1)return Math.min(13,5+Math.floor((6.23-x)/TR));
+  if(x>=2.685&&x<3.72&&z>=SD1-1.11&&z<=SD1)return 13;
+  if(x>=2.57&&x<3.72&&z>=SD1-1.38&&z<SD1-1.11)return 14;
+  if(x>=2.57&&x<3.72&&z>=SD1-1.65&&z<SD1-1.38)return 15;
+  return null;
+};
+const STAIR_H=(x,z)=>{const n=STAIR_N(x,z);return n===null?null:-R*n};
+let stairH=0; /* quota dei piedi rispetto al pavimento del primo piano (0 = primo piano, -HT = piano terra) */
+const stairBase=()=>level===0?-HT:0;
+const inStairBox=(lx,lz)=>lx>2.2&&lx<SW1+.1&&lz>4.2&&lz<SD1+.1;
 function hitsAt(x,z,rad){
+  const lx=level===0?x-OX:x,lz=level===0?z-OFZ:z;
+  if(inStairBox(lx,lz)){
+    for(const [a,b] of [[0,0],[rad,0],[-rad,0],[0,rad],[0,-rad]]){const h=STAIR_H(lx+a,lz+b);if(Math.abs((h===null?stairBase():h)-stairH)>R+.03)return true}
+  }
+  return hitsRaw(x,z,rad);
+}
+function stairStep(dt){
+  const lx=level===0?eye.x-OX:eye.x,lz=level===0?eye.z-OFZ:eye.z;
+  if(inStairBox(lx,lz)){const h=STAIR_H(lx,lz);stairH=h===null?stairBase():h}
+  else stairH=stairBase();
+  if(level===1&&stairH<-1.6)stairLevel(0);else if(level===0&&stairH>-1.4)stairLevel(1);
+  const ty=1.65+stairH+(level===0?HT:0);
+  if(Math.abs(eye.y-ty)>.003){eye.y+=(ty-eye.y)*(1-Math.exp(-dt*16));return true}
+  eye.y=ty;return false;
+}
+function stairLevel(n){ /* cambio piano senza interrompere la camminata */
+  if(n===0){eye.x+=OX;eye.z+=OFZ;eye.y+=HT}else{eye.x-=OX;eye.z-=OFZ;eye.y-=HT}
+  setLevel(n,true);
+}
+function hitsRaw(x,z,rad){
   const B=bounds();if(x<B.x0+rad||x>B.x1-rad||z<B.z0+rad||z>B.z1-rad)return true;
-  for(const L of [IWALLS,PARAPET,HOLES,level===0?EXOBS:[]])for(const [a,b,c,d] of L)if(x>a-rad&&x<b+rad&&z>c-rad&&z<d+rad)return true;
+  for(const L of level===0?[IWALLS,EXOBS]:[IWALLS,PARAPET])for(const [a,b,c,d] of L)if(x>a-rad&&x<b+rad&&z>c-rad&&z<d+rad)return true;
   let inDoor=false;
   for(const o of items)if(o.type==='porta'){const q=local(o,x,z);if(Math.abs(q.t)<o.w/2&&Math.abs(q.p)<.45){inDoor=true;break}}
   for(const o of items){
@@ -1558,7 +1701,7 @@ function standSpot(r){
   for(const f of [.3,.2,.38,.1])for(const sg of [1,-1])C.push(long?[cx+sg*sw*f,cz]:[cx,cz+sg*sd*f]);
   for(let a=0;a<16;a++){const th=a/16*Math.PI*2;C.push([cx+Math.cos(th)*sw*.3,cz+Math.sin(th)*sd*.3])}
   C.push([cx,cz]);
-  for(const [x,z] of C)if(!hitsAt(x,z,.26)){const dx=cx-x,dz=cz-z;return{x,z,yaw:Math.hypot(dx,dz)>.2?Math.atan2(-dx,-dz):(long?-Math.PI/2:Math.PI)}}
+  for(const [x,z] of C)if(!hitsAt(x,z,.26)&&STAIR_N(level===0?x-OX:x,level===0?z-OFZ:z)===null){const dx=cx-x,dz=cz-z;return{x,z,yaw:Math.hypot(dx,dz)>.2?Math.atan2(-dx,-dz):(long?-Math.PI/2:Math.PI)}}
   return{x:cx,z:cz,yaw:yaw};
 }
 function goRoom(i){
@@ -1615,8 +1758,9 @@ function walkTick(t){
     if(!hitsAt(eye.x+dx,eye.z,R)){eye.x+=dx;moved=true}
     if(!hitsAt(eye.x,eye.z+dz,R)){eye.z+=dz;moved=true}
   }
-  if(moved)aim();
-  if(keys.size||Math.hypot(joy.x,joy.y)>.02){walkRAF=requestAnimationFrame(walkTick)}
+  const settling=stairStep(dt);
+  if(moved||settling)aim();
+  if(keys.size||Math.hypot(joy.x,joy.y)>.02||settling){walkRAF=requestAnimationFrame(walkTick)}
 }
 function walkKick(){if(!walkRAF){walkLast=performance.now();walkRAF=requestAnimationFrame(walkTick)}}
 addEventListener('keydown',e=>{
